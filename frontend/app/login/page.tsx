@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BookOpen, Loader2, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
+  const { login, loginDemoAdmin, register } = useAuth();
   const router = useRouter();
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -200,6 +200,21 @@ export default function LoginPage() {
                   "Create account"
                 )}
               </Button>
+
+              {isLogin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => {
+                    loginDemoAdmin();
+                    router.push("/dashboard");
+                  }}
+                >
+                  Continue as Demo Admin (No Backend)
+                </Button>
+              )}
 
               <div className="accent-rule my-1" aria-hidden="true" />
 
