@@ -124,7 +124,7 @@ export default function ExpensesPage() {
               
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
-                <Select value={formData.category_id} onValueChange={(value) => setFormData({ ...formData, category_id: value })}>
+                <Select value={formData.category_id || null} onValueChange={(value) => setFormData({ ...formData, category_id: value ?? '' })}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
@@ -150,7 +150,7 @@ export default function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="payment_method">Payment Method *</Label>
-                <Select value={formData.payment_method} onValueChange={(value) => setFormData({ ...formData, payment_method: value })}>
+                <Select value={formData.payment_method} onValueChange={(value) => setFormData({ ...formData, payment_method: value ?? 'cash' })}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

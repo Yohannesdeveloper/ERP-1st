@@ -104,7 +104,7 @@ export default function StockAdjustmentsPage() {
               
               <div className="space-y-2">
                 <Label htmlFor="product">Product *</Label>
-                <Select value={formData.product_id} onValueChange={(value) => setFormData({ ...formData, product_id: value })}>
+                <Select value={formData.product_id || null} onValueChange={(value) => setFormData({ ...formData, product_id: value ?? '' })}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select product" />
                   </SelectTrigger>
@@ -120,7 +120,7 @@ export default function StockAdjustmentsPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="adjustment_type">Adjustment Type *</Label>
-                <Select value={formData.adjustment_type} onValueChange={(value) => setFormData({ ...formData, adjustment_type: value })}>
+                <Select value={formData.adjustment_type} onValueChange={(value) => setFormData({ ...formData, adjustment_type: value ?? 'increase' })}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
