@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,10 @@ export default function LoginPage() {
   const { login, register } = useAuth();
   const router = useRouter();
   const [isLogin, setIsLogin] = useState(true);
+
+  useEffect(() => {
+    router.prefetch("/dashboard");
+  }, [router]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 

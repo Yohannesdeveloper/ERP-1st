@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-
-export const instant = false;
 import { Outfit, Sora, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";

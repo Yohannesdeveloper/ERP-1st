@@ -4,6 +4,7 @@ import (
 	"context"
 	"erp-backend/internal/database"
 	"erp-backend/internal/models"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,125 +20,134 @@ func NewDashboardService() *DashboardService {
 func (s *DashboardService) GetDashboardStats(ctx context.Context, companyID uuid.UUID, startDate, endDate time.Time) (*models.DashboardStats, error) {
 	stats := &models.DashboardStats{}
 
-	// Today's sales
-	var todaySales decimal.Decimal
-	err := database.Pool.QueryRow(ctx, `
-		SELECT COALESCE(SUM(grand_total), 0) 
-		FROM sales_invoices 
-		WHERE company_id = $1 AND status = 'confirmed' AND DATE(invoice_date) = CURRENT_DATE
-	`, companyID).Scan(&todaySales)
-	if err != nil {
-		return nil, err
+	var (
+		todaySales          decimal.Decimal
+		totalSales          decimal.Decimal
+		cogs                decimal.Decimal
+		totalPurchases      decimal.Decimal
+		totalExpenses       decimal.Decimal
+		customerOutstanding decimal.Decimal
+		supplierOutstanding decimal.Decimal
+		totalProducts       int64
+		inventoryValue      decimal.Decimal
+		lowStockCount       int64
+	)
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+	setErr := func(err error) {
+		if err == nil {
+			return
+		}
+		errMu.Lock()
+		if firstErr == nil {
+			firstErr = err
+		}
+		errMu.Unlock()
 	}
+
+	hasRange := !startDate.IsZero() && !endDate.IsZero()
+
+	wg.Add(6)
+
+	go func() {
+		defer wg.Done()
+		err := database.Pool.QueryRow(ctx, `
+			SELECT COALESCE(SUM(grand_total), 0)
+			FROM sales_invoices
+			WHERE company_id = $1 AND status = 'confirmed' AND DATE(invoice_date) = CURRENT_DATE
+		`, companyID).Scan(&todaySales)
+		setErr(err)
+	}()
+
+	go func() {
+		defer wg.Done()
+		query := `SELECT COALESCE(SUM(grand_total), 0), COALESCE(SUM(cost_of_goods_sold), 0) FROM sales_invoices WHERE company_id = $1 AND status = 'confirmed'`
+		args := []interface{}{companyID}
+		if hasRange {
+			query += ` AND invoice_date >= $2 AND invoice_date <= $3`
+			args = append(args, startDate, endDate)
+		}
+		setErr(database.Pool.QueryRow(ctx, query, args...).Scan(&totalSales, &cogs))
+	}()
+
+	go func() {
+		defer wg.Done()
+		query := `SELECT COALESCE(SUM(grand_total), 0) FROM purchase_invoices WHERE company_id = $1 AND status = 'confirmed'`
+		args := []interface{}{companyID}
+		if hasRange {
+			query += ` AND invoice_date >= $2 AND invoice_date <= $3`
+			args = append(args, startDate, endDate)
+		}
+		setErr(database.Pool.QueryRow(ctx, query, args...).Scan(&totalPurchases))
+	}()
+
+	go func() {
+		defer wg.Done()
+		query := `SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE company_id = $1`
+		args := []interface{}{companyID}
+		if hasRange {
+			query += ` AND expense_date >= $2 AND expense_date <= $3`
+			args = append(args, startDate, endDate)
+		}
+		setErr(database.Pool.QueryRow(ctx, query, args...).Scan(&totalExpenses))
+	}()
+
+	go func() {
+		defer wg.Done()
+		customerService := NewCustomerService()
+		val, err := customerService.GetCustomerOutstanding(ctx, companyID)
+		if err != nil {
+			setErr(err)
+			return
+		}
+		customerOutstanding = val
+	}()
+
+	go func() {
+		defer wg.Done()
+		supplierService := NewSupplierService()
+		val, err := supplierService.GetSupplierOutstanding(ctx, companyID)
+		if err != nil {
+			setErr(err)
+			return
+		}
+		supplierOutstanding = val
+	}()
+
+	// Products summary (1 query instead of 3)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		err := database.Pool.QueryRow(ctx, `
+			SELECT
+				COUNT(*),
+				COALESCE(SUM(current_quantity * average_cost), 0),
+				COUNT(*) FILTER (WHERE current_quantity <= minimum_stock_level)
+			FROM products
+			WHERE company_id = $1 AND is_active = true
+		`, companyID).Scan(&totalProducts, &inventoryValue, &lowStockCount)
+		setErr(err)
+	}()
+
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+
 	stats.TodaySales = todaySales
-
-	// Total sales (in date range)
-	var totalSales decimal.Decimal
-	query := `SELECT COALESCE(SUM(grand_total), 0) FROM sales_invoices WHERE company_id = $1 AND status = 'confirmed'`
-	args := []interface{}{companyID}
-	if !startDate.IsZero() && !endDate.IsZero() {
-		query += ` AND invoice_date >= $2 AND invoice_date <= $3`
-		args = append(args, startDate, endDate)
-	}
-	err = database.Pool.QueryRow(ctx, query, args...).Scan(&totalSales)
-	if err != nil {
-		return nil, err
-	}
 	stats.TotalSales = totalSales
-
-	// Total purchases
-	var totalPurchases decimal.Decimal
-	query = `SELECT COALESCE(SUM(grand_total), 0) FROM purchase_invoices WHERE company_id = $1 AND status = 'confirmed'`
-	args = []interface{}{companyID}
-	if !startDate.IsZero() && !endDate.IsZero() {
-		query += ` AND invoice_date >= $2 AND invoice_date <= $3`
-		args = append(args, startDate, endDate)
-	}
-	err = database.Pool.QueryRow(ctx, query, args...).Scan(&totalPurchases)
-	if err != nil {
-		return nil, err
-	}
 	stats.TotalPurchases = totalPurchases
-
-	// Total expenses
-	var totalExpenses decimal.Decimal
-	query = `SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE company_id = $1`
-	args = []interface{}{companyID}
-	if !startDate.IsZero() && !endDate.IsZero() {
-		query += ` AND expense_date >= $2 AND expense_date <= $3`
-		args = append(args, startDate, endDate)
-	}
-	err = database.Pool.QueryRow(ctx, query, args...).Scan(&totalExpenses)
-	if err != nil {
-		return nil, err
-	}
 	stats.TotalExpenses = totalExpenses
-
-	// Cost of goods sold
-	var cogs decimal.Decimal
-	query = `SELECT COALESCE(SUM(cost_of_goods_sold), 0) FROM sales_invoices WHERE company_id = $1 AND status = 'confirmed'`
-	args = []interface{}{companyID}
-	if !startDate.IsZero() && !endDate.IsZero() {
-		query += ` AND invoice_date >= $2 AND invoice_date <= $3`
-		args = append(args, startDate, endDate)
-	}
-	err = database.Pool.QueryRow(ctx, query, args...).Scan(&cogs)
-	if err != nil {
-		return nil, err
-	}
-
-	// Gross profit = Total sales - COGS
-	netSales := totalSales
-	stats.GrossProfit = netSales.Sub(cogs)
-
-	// Operating profit = Gross profit - Expenses
+	stats.GrossProfit = totalSales.Sub(cogs)
 	stats.OperatingProfit = stats.GrossProfit.Sub(totalExpenses)
-
-	// Customer outstanding
-	customerService := NewCustomerService()
-	customerOutstanding, err := customerService.GetCustomerOutstanding(ctx, companyID)
-	if err != nil {
-		return nil, err
-	}
 	stats.CustomerOutstanding = customerOutstanding
-
-	// Supplier outstanding
-	supplierService := NewSupplierService()
-	supplierOutstanding, err := supplierService.GetSupplierOutstanding(ctx, companyID)
-	if err != nil {
-		return nil, err
-	}
 	stats.SupplierOutstanding = supplierOutstanding
-
-	// Total products
-	var totalProducts int64
-	err = database.Pool.QueryRow(ctx, 
-		`SELECT COUNT(*) FROM products WHERE company_id = $1 AND is_active = true`, companyID).Scan(&totalProducts)
-	if err != nil {
-		return nil, err
-	}
 	stats.TotalProducts = totalProducts
-
-	// Inventory value
-	var inventoryValue decimal.Decimal
-	err = database.Pool.QueryRow(ctx, `
-		SELECT COALESCE(SUM(current_quantity * average_cost), 0) 
-		FROM products WHERE company_id = $1 AND is_active = true
-	`, companyID).Scan(&inventoryValue)
-	if err != nil {
-		return nil, err
-	}
 	stats.InventoryValue = inventoryValue
-
-	// Low stock count
-	var lowStockCount int64
-	err = database.Pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM products 
-		WHERE company_id = $1 AND is_active = true AND current_quantity <= minimum_stock_level
-	`, companyID).Scan(&lowStockCount)
-	if err != nil {
-		return nil, err
-	}
 	stats.LowStockCount = lowStockCount
 
 	return stats, nil

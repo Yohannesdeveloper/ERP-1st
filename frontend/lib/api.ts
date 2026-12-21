@@ -80,19 +80,27 @@ class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'An error occurred' }));
-      const err = new Error(error.error || 'An error occurred') as Error & { status?: number };
-      err.status = response.status;
-      throw err;
+    try {
+      const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
+        ...options,
+        headers,
+        signal: options.signal ?? controller.signal,
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'An error occurred' }));
+        const err = new Error(error.error || 'An error occurred') as Error & { status?: number };
+        err.status = response.status;
+        throw err;
+      }
+
+      return response.json();
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    return response.json();
   }
 
   async get<T = any>(endpoint: string): Promise<T> {
