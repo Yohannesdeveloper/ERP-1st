@@ -169,10 +169,10 @@ export default function DashboardPage() {
           api.getMonthlyData(),
         ]);
         if (!active) return;
-        setStats(statsData);
-        setTransactions(transactionsData);
-        setBestSelling(bestSellingData);
-        setMonthlyData(monthlyResponse);
+        setStats(statsData ?? null);
+        setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
+        setBestSelling(Array.isArray(bestSellingData) ? bestSellingData : []);
+        setMonthlyData(Array.isArray(monthlyResponse) ? monthlyResponse : []);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
       } finally {

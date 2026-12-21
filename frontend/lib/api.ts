@@ -140,7 +140,8 @@ class ApiClient {
   }
 
   async getRecentTransactions(limit = 10) {
-    return this.get(`/dashboard/transactions?limit=${limit}`);
+    const res = await this.get(`/dashboard/transactions?limit=${limit}`);
+    return Array.isArray(res) ? res : [];
   }
 
   async getBestSellingProducts(startDate?: string, endDate?: string, limit = 10) {
@@ -148,12 +149,14 @@ class ApiClient {
     if (startDate) params.append('start_date', startDate);
     if (endDate) params.append('end_date', endDate);
     params.append('limit', limit.toString());
-    return this.get(`/dashboard/best-selling?${params.toString()}`);
+    const res = await this.get(`/dashboard/best-selling?${params.toString()}`);
+    return Array.isArray(res) ? res : [];
   }
 
   async getMonthlyData(year?: number) {
     const query = year ? `?year=${year}` : '';
-    return this.get(`/dashboard/monthly${query}`);
+    const res = await this.get(`/dashboard/monthly${query}`);
+    return Array.isArray(res) ? res : [];
   }
 
   // Products
