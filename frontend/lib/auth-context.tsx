@@ -32,6 +32,27 @@ const DEMO_ADMIN_USER: User = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const USER_CACHE_KEY = 'erp_user';
+
+function readCachedUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user: User | null) {
+  if (typeof window === 'undefined') return;
+  if (user) {
+    localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+  } else {
+    localStorage.removeItem(USER_CACHE_KEY);
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,17 +68,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    if (token) {
-      try {
-        const userData = await api.me();
-        setUser(userData);
-      } catch (error: any) {
-        if (error?.status === 401) {
-          api.clearToken();
-        }
-      }
+    if (!token) {
+      writeCachedUser(null);
+      setLoading(false);
+      return;
     }
-    setLoading(false);
+
+    const cached = readCachedUser();
+    if (cached) {
+      setUser(cached);
+      setLoading(false);
+    }
+
+    try {
+      const userData = await api.me();
+      setUser(userData);
+      writeCachedUser(userData);
+    } catch (error: any) {
+      if (error?.status === 401) {
+        api.clearToken();
+        writeCachedUser(null);
+        setUser(null);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const loginDemoAdmin = () => {
@@ -70,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await api.login(data);
       api.setToken(response.token);
       setUser(response.user);
+      writeCachedUser(response.user);
     } catch (error: any) {
       const isBackendUnavailable = error?.status === undefined || error?.status >= 500 || error?.status === 404;
       const isAdminUser = data.username === 'yohannesfk123' || data.username === 'admin';
@@ -85,10 +121,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const response = await api.register(data);
     api.setToken(response.token);
     setUser(response.user);
+    writeCachedUser(response.user);
   };
 
   const logout = () => {
     api.clearToken();
+    writeCachedUser(null);
     setUser(null);
   };
 

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
+import { hasRole } from '@/lib/rbac';
 import { useFormDraft } from '@/lib/use-form-draft';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -57,7 +59,9 @@ interface LeaveRequest {
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export default function HRPage() {
+  const { user } = useAuth();
   const { t } = useI18n();
+  const canDeleteEmployee = hasRole(user?.role?.name, ['ADMIN', 'HR_MANAGER']);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -480,9 +484,11 @@ export default function HRPage() {
                             <Button variant="ghost" size="icon" onClick={() => handleEditEmp(emp)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleArchiveEmp(emp.id)}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
+                            {canDeleteEmployee && (
+                              <Button variant="ghost" size="icon" onClick={() => handleArchiveEmp(emp.id)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>

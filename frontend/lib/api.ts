@@ -130,6 +130,14 @@ class ApiClient {
     return this.get<User>('/auth/me');
   }
 
+  async getCompanySettings() {
+    return this.get('/auth/settings');
+  }
+
+  async updateCompanySettings(data: Record<string, any>) {
+    return this.put('/auth/settings', data);
+  }
+
   // Dashboard
   async getDashboardStats(startDate?: string, endDate?: string) {
     const params = new URLSearchParams();

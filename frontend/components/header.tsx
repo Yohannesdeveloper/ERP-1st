@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth-context";
+import { canAccessRoute } from "@/lib/rbac";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import {
   Bell,
@@ -154,26 +155,32 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         </Button>
 
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="default" size="sm" className="gap-1.5 shadow-sm">
-                <Plus className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{t("nav.new")}</span>
-              </Button>
-            }
-            aria-label={t("nav.quickCreate")}
-          />
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t("nav.quickCreate")}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {quickActions.map((action) => (
-                <DropdownMenuItem key={action.href} render={<Link href={action.href} />}>
-                  {t(action.labelKey)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
+          {quickActions.some((action) => canAccessRoute(user?.role?.name, action.href)) && (
+            <>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="default" size="sm" className="gap-1.5 shadow-sm">
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t("nav.new")}</span>
+                  </Button>
+                }
+                aria-label={t("nav.quickCreate")}
+              />
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t("nav.quickCreate")}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {quickActions
+                    .filter((action) => canAccessRoute(user?.role?.name, action.href))
+                    .map((action) => (
+                      <DropdownMenuItem key={action.href} render={<Link href={action.href} />}>
+                        {t(action.labelKey)}
+                      </DropdownMenuItem>
+                    ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </>
+          )}
         </DropdownMenu>
 
         <Button
@@ -246,14 +253,16 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/dashboard" />}>
+            <DropdownMenuItem render={<Link href="/profile" />}>
               <User className="mr-2 size-4" aria-hidden="true" />
               {t("nav.profile")}
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/dashboard" />}>
-              <Settings className="mr-2 size-4" aria-hidden="true" />
-              {t("nav.settings")}
-            </DropdownMenuItem>
+            {canAccessRoute(user?.role?.name, "/settings") && (
+              <DropdownMenuItem render={<Link href="/settings" />}>
+                <Settings className="mr-2 size-4" aria-hidden="true" />
+                {t("nav.settings")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout}>
               <LogOut className="mr-2 size-4" aria-hidden="true" />

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"erp-backend/internal/config"
 	"erp-backend/internal/database"
 	"erp-backend/internal/handlers"
@@ -19,6 +20,11 @@ func main() {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
 	defer database.Close()
+
+	// Seed default roles, HR_MANAGER permissions, and role-based user accounts
+	if err := database.SeedDefaults(context.Background()); err != nil {
+		log.Fatalf("Failed to seed default data: %v", err)
+	}
 
 	// Set Gin mode
 	if cfg.Environment == "production" {
