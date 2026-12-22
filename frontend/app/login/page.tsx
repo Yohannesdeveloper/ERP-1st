@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { BookOpen, Loader2, ShieldCheck } from "lucide-react";
+import { Layers, Loader2, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
   const { login, register } = useAuth();
@@ -64,10 +64,10 @@ export default function LoginPage() {
       <section className="neu-rainbow relative hidden w-[46%] shrink-0 flex-col justify-between overflow-hidden px-10 py-10 text-white lg:flex xl:px-14">
         <div className="relative z-10 flex items-center gap-3">
           <div className="neu-accent flex size-11 items-center justify-center rounded-xl">
-            <BookOpen className="size-5" strokeWidth={2.1} aria-hidden="true" />
+            <Layers className="size-5" strokeWidth={2.1} aria-hidden="true" />
           </div>
           <div>
-            <p className="font-heading text-xl leading-none font-semibold text-white">Ledger</p>
+            <p className="font-heading text-xl leading-none font-semibold text-white">Strata</p>
             <p className="mt-1 text-[10px] font-medium tracking-[0.18em] text-white/60 uppercase">
               ERP workspace
             </p>
@@ -114,7 +114,7 @@ export default function LoginPage() {
         </div>
 
         <p className="relative z-10 num text-[10px] tracking-[0.2em] text-white/40 uppercase">
-          Ledger · v2.4 · Built for the desk
+          Strata · v2.4 · Built for the desk
         </p>
       </section>
 
@@ -125,15 +125,15 @@ export default function LoginPage() {
         <div className="relative w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <div className="neu-accent flex size-10 items-center justify-center rounded-xl">
-              <BookOpen className="size-5" aria-hidden="true" />
+              <Layers className="size-5" aria-hidden="true" />
             </div>
-            <span className="font-heading text-xl font-semibold text-gradient-sunset">Ledger</span>
+            <span className="font-heading text-xl font-semibold text-gradient-sunset">Strata</span>
           </div>
 
           <div className="enter">
             <p className="panel-kicker">{isLogin ? "Welcome back" : "Set up your workspace"}</p>
             <h1 className="mt-2 text-[clamp(1.9rem,3vw,2.5rem)] leading-tight font-semibold text-foreground">
-              {isLogin ? "Sign in to your ledger" : "Create your account"}
+              {isLogin ? "Sign in to Strata" : "Create your account"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {isLogin
@@ -221,7 +221,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-6 text-center text-[11px] text-muted-foreground">
-            Ledger keeps your records close and your decisions clear.
+            Strata keeps your records close and your decisions clear.
           </p>
         </div>
       </section>

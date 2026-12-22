@@ -9,7 +9,7 @@ const STORAGE_KEY = 'ledger-lang';
 export const translations = {
   en: {
     // Brand & Shell
-    'brand.name': 'Ledger',
+    'brand.name': 'Strata',
     'brand.subtitle': 'ERP workspace',
     'nav.workspace': 'Workspace',
     'nav.search': 'Search workspace',
@@ -194,7 +194,7 @@ export const translations = {
   },
   am: {
     // Brand & Shell
-    'brand.name': 'ሌጀር',
+    'brand.name': 'ስትራታ',
     'brand.subtitle': 'የድርጅት አስተዳደር',
     'nav.workspace': 'ዋና መሥሪያ',
     'nav.search': 'በስርዓቱ ውስጥ ይፈልጉ',

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AlertTriangle,
-  BookOpen,
   Box,
   ChevronDown,
   ChevronRight,
@@ -12,6 +11,7 @@ import {
   DollarSign,
   FileText,
   History,
+  Layers,
   LayoutDashboard,
   Package,
   PanelLeftClose,
@@ -116,7 +116,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       <>
         <div className={cn("flex h-[72px] shrink-0 items-center border-b border-border/60", isCollapsed ? "justify-center px-2" : "gap-3 px-4")}>
           <div className="neu-accent flex size-10 shrink-0 items-center justify-center rounded-xl">
-            <BookOpen className="size-5" strokeWidth={2.1} aria-hidden="true" />
+            <Layers className="size-5" strokeWidth={2.1} aria-hidden="true" />
           </div>
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
@@ -254,14 +254,14 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
               {!isCollapsed && (
                 <div className="min-w-0">
                   <p className="text-[12px] font-semibold text-foreground">Systems nominal</p>
-                  <p className="num mt-0.5 text-[10px] text-muted-foreground">LEDGER · ONLINE</p>
+                  <p className="num mt-0.5 text-[10px] text-muted-foreground">STRATA · ONLINE</p>
                 </div>
               )}
             </div>
           </div>
           {!isCollapsed && (
             <div className="mt-3 flex items-center justify-between px-1 text-[10px] text-muted-foreground/80">
-              <span>Ledger v2.4</span>
+              <span>Strata v2.4</span>
               <button
                 type="button"
                 onClick={onToggleCollapse}

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, ShieldAlert } from "lucide-react";
+import { Layers, ShieldAlert } from "lucide-react";
 import { Sidebar } from "@/components/sidebar";
 import { Header } from "@/components/header";
 import { CommandPalette } from "@/components/command-palette";
@@ -35,10 +35,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="neu-raised flex flex-col items-center gap-4 rounded-3xl px-10 py-8 text-center">
           <div className="neu-accent flex size-12 items-center justify-center rounded-2xl">
-            <BookOpen className="size-6" aria-hidden="true" />
+            <Layers className="size-6" aria-hidden="true" />
           </div>
           <div>
-            <p className="font-heading text-lg font-semibold text-foreground">Opening your ledger</p>
+            <p className="font-heading text-lg font-semibold text-foreground">Opening Strata</p>
             <p className="mt-1 text-xs text-muted-foreground">Preparing the workspace…</p>
           </div>
           <div className="h-0.5 w-32 overflow-hidden rounded-full bg-muted">

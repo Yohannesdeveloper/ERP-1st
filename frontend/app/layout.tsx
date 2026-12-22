@@ -15,7 +15,7 @@ const plex = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ledger — ERP Workspace",
+  title: "Strata — ERP Workspace",
   description: "A calm, precise operations console for sales, inventory, purchasing and finance.",
 };
 
