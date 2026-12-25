@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useFormDraft } from '@/lib/use-form-draft';
 import { useI18n } from '@/lib/i18n';
@@ -60,15 +60,11 @@ export default function ProductsPage() {
     !editingProduct
   );
 
-  useEffect(() => {
-    loadData();
-  }, [search]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [productsResult, categoriesResult] = await Promise.allSettled([
         api.getProducts({ search, page: 1, page_size: 100 }),
-        api.getCategories(),
+        api.getCategories<Category>(),
       ]);
       if (productsResult.status === 'fulfilled') {
         setProducts((productsResult.value as { data?: Product[] })?.data || []);
@@ -82,7 +78,11 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,8 +100,8 @@ export default function ProductsPage() {
       setEditingProduct(null);
       setError('');
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save product');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save product');
     }
   };
 
@@ -127,8 +127,8 @@ export default function ProductsPage() {
     try {
       await api.archiveProduct(id);
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to archive product');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to archive product');
     }
   };
 

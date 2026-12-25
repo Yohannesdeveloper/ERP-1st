@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useFormDraft } from '@/lib/use-form-draft';
 import { useI18n } from '@/lib/i18n';
@@ -48,20 +48,20 @@ export default function CustomersPage() {
     !editingCustomer
   );
 
-  useEffect(() => {
-    loadData();
-  }, [search]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
-      const data = await api.getCustomers({ search, page: 1, page_size: 100 });
+      const data = await api.getCustomers<Customer>({ search, page: 1, page_size: 100 });
       setCustomers(data.data || []);
     } catch (error) {
       console.error('Failed to load customers:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,8 +79,8 @@ export default function CustomersPage() {
       setEditingCustomer(null);
       setError('');
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save customer');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save customer');
     }
   };
 
@@ -104,8 +104,8 @@ export default function CustomersPage() {
     try {
       await api.archiveCustomer(id);
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to archive customer');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to archive customer');
     }
   };
 

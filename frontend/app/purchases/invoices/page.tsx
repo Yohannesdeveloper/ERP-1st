@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,22 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, FileText, Check } from 'lucide-react';
+import { Plus, Search, FileText, Check, RotateCcw, Download } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+
+interface PurchaseInvoiceItem {
+  id: string;
+  product_id: string;
+  product?: { name: string } | null;
+  quantity: string | number;
+  unit_cost: string | number;
+  unit_price?: string | number;
+  line_total: string | number;
+}
 
 interface PurchaseInvoice {
   id: string;
@@ -21,6 +36,7 @@ interface PurchaseInvoice {
   grand_total: string;
   paid_amount: string;
   outstanding_balance: string;
+  items?: PurchaseInvoiceItem[];
 }
 
 export default function PurchaseInvoicesPage() {
@@ -28,21 +44,26 @@ export default function PurchaseInvoicesPage() {
   const [invoices, setInvoices] = useState<PurchaseInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnInvoice, setReturnInvoice] = useState<PurchaseInvoice | null>(null);
+  const [returnQtyMap, setReturnQtyMap] = useState<Record<string, string>>({});
+  const [returnNotes, setReturnNotes] = useState('');
+  const [returnError, setReturnError] = useState('');
 
-  useEffect(() => {
-    loadData();
-  }, [search]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
-      const data = await api.getPurchaseInvoices({ search, page: 1, page_size: 100 });
+      const data = await api.getPurchaseInvoices<PurchaseInvoice>({ search, page: 1, page_size: 100 });
       setInvoices(data.data || []);
     } catch (error) {
       console.error('Failed to load purchase invoices:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const handleConfirm = async (id: string) => {
     if (!confirm('Are you sure you want to confirm this purchase? This will update inventory.')) return;
@@ -50,8 +71,8 @@ export default function PurchaseInvoicesPage() {
     try {
       await api.confirmPurchaseInvoice(id);
       loadData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to confirm purchase');
+    } catch (err: unknown) {
+      alert((err instanceof Error ? err.message : '') || 'Failed to confirm purchase');
     }
   };
 
@@ -148,12 +169,69 @@ export default function PurchaseInvoicesPage() {
                       {formatCurrency(invoice.outstanding_balance)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {invoice.status === 'draft' && (
-                        <Button variant="ghost" size="sm" onClick={() => handleConfirm(invoice.id)}>
-                          <Check className="mr-2 h-4 w-4" />
-                          Confirm
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={async () => {
+                            const [detail, settings] = await Promise.all([
+                              api.getPurchaseInvoice<PurchaseInvoice>(invoice.id),
+                              api.getCompanySettings().catch(() => null),
+                            ]);
+                            const doc = new jsPDF();
+                            doc.setFontSize(15);
+                            doc.text(settings?.name || 'Strata ERP', 14, 16);
+                            doc.setFontSize(10);
+                            doc.text(`Purchase Invoice: ${detail.invoice_number}`, 14, 24);
+                            doc.text(`Date: ${new Date(detail.invoice_date).toLocaleDateString()}`, 14, 30);
+                            doc.text(`Supplier: ${detail.supplier?.name || '-'}`, 14, 36);
+                            autoTable(doc, {
+                              startY: 42,
+                              head: [['Product', 'Qty', 'Unit Cost', 'Total']],
+                              body: (detail.items || []).map((it) => [
+                                it.product?.name || it.product_id,
+                                it.quantity,
+                                it.unit_cost,
+                                it.line_total,
+                              ]),
+                            });
+                            const finalY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 90;
+                            doc.text(`Grand Total: ${detail.grand_total} ETB`, 14, finalY + 10);
+                            doc.text(`Paid: ${detail.paid_amount} ETB  |  Balance: ${detail.outstanding_balance} ETB`, 14, finalY + 16);
+                            doc.save(`${detail.invoice_number}.pdf`);
+                          }}
+                        >
+                          <Download className="mr-1 h-4 w-4" />
+                          PDF
                         </Button>
-                      )}
+                        {invoice.status === 'draft' && (
+                          <Button variant="ghost" size="sm" onClick={() => handleConfirm(invoice.id)}>
+                            <Check className="mr-2 h-4 w-4" />
+                            Confirm
+                          </Button>
+                        )}
+                        {invoice.status === 'confirmed' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={async () => {
+                              setReturnError('');
+                              setReturnNotes('');
+                              const detail = await api.getPurchaseInvoice<PurchaseInvoice>(invoice.id);
+                              setReturnInvoice(detail);
+                              const initQty: Record<string, string> = {};
+                              (detail?.items || []).forEach((it) => {
+                                initQty[it.id] = '0';
+                              });
+                              setReturnQtyMap(initQty);
+                              setReturnOpen(true);
+                            }}
+                          >
+                            <RotateCcw className="mr-1.5 h-4 w-4" />
+                            Return
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -162,6 +240,78 @@ export default function PurchaseInvoicesPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={returnOpen} onOpenChange={setReturnOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Purchase Return — {returnInvoice?.invoice_number}</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setReturnError('');
+              try {
+                const items = (returnInvoice?.items || [])
+                  .map((it) => ({
+                    purchase_invoice_item_id: it.id,
+                    product_id: it.product_id,
+                    quantity: parseFloat(returnQtyMap[it.id] || '0') || 0,
+                    unit_price: parseFloat(String(it.unit_price || '0')) || 0,
+                  }))
+                  .filter((it) => it.quantity > 0);
+                if (!returnInvoice || !items.length) {
+                  setReturnError('Enter a return quantity greater than 0 for at least one item.');
+                  return;
+                }
+                await api.createPurchaseReturn({
+                  purchase_invoice_id: returnInvoice.id,
+                  notes: returnNotes || null,
+                  items,
+                });
+                setReturnOpen(false);
+                loadData();
+              } catch (err: unknown) {
+                setReturnError(err instanceof Error ? err.message : 'Failed to process purchase return');
+              }
+            }}
+            className="space-y-4"
+          >
+            {returnError && (
+              <Alert variant="destructive">
+                <AlertDescription>{returnError}</AlertDescription>
+              </Alert>
+            )}
+            <div className="max-h-60 space-y-2 overflow-y-auto">
+              {(returnInvoice?.items || []).map((it) => (
+                <div key={it.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{it.product?.name || it.product_id}</p>
+                    <p className="text-xs text-muted-foreground">Purchased qty: {it.quantity}</p>
+                  </div>
+                  <div className="w-24">
+                    <Input
+                      type="number"
+                      min="0"
+                      max={it.quantity}
+                      step="0.01"
+                      value={returnQtyMap[it.id] ?? '0'}
+                      onChange={(e) => setReturnQtyMap((prev) => ({ ...prev, [it.id]: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pr_notes">Reason / Notes</Label>
+              <Input id="pr_notes" value={returnNotes} onChange={(e) => setReturnNotes(e.target.value)} placeholder="Optional return reason" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setReturnOpen(false)}>Cancel</Button>
+              <Button type="submit">Process return</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

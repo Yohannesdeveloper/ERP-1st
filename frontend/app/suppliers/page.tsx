@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useFormDraft } from '@/lib/use-form-draft';
 import { useI18n } from '@/lib/i18n';
@@ -50,20 +50,20 @@ export default function SuppliersPage() {
     !editingSupplier
   );
 
-  useEffect(() => {
-    loadData();
-  }, [search]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
-      const data = await api.getSuppliers({ search, page: 1, page_size: 100 });
+      const data = await api.getSuppliers<Supplier>({ search, page: 1, page_size: 100 });
       setSuppliers(data.data || []);
     } catch (error) {
       console.error('Failed to load suppliers:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,8 +81,8 @@ export default function SuppliersPage() {
       setEditingSupplier(null);
       setError('');
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save supplier');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save supplier');
     }
   };
 
@@ -107,8 +107,8 @@ export default function SuppliersPage() {
     try {
       await api.archiveSupplier(id);
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to archive supplier');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to archive supplier');
     }
   };
 

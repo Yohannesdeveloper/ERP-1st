@@ -38,13 +38,9 @@ export default function CategoriesPage() {
     !editingCategory
   );
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const loadData = async () => {
     try {
-      const data = await api.getCategories();
+      const data = await api.getCategories<Category>();
       setCategories(data || []);
     } catch (error) {
       console.error('Failed to load categories:', error);
@@ -52,6 +48,10 @@ export default function CategoriesPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +69,8 @@ export default function CategoriesPage() {
       setEditingCategory(null);
       setError('');
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save category');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save category');
     }
   };
 
@@ -89,8 +89,8 @@ export default function CategoriesPage() {
     try {
       await api.archiveCategory(id);
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to archive category');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to archive category');
     }
   };
 

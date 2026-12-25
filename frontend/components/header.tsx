@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth-context";
+import { api } from "@/lib/api";
 import { canAccessRoute } from "@/lib/rbac";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import {
@@ -55,6 +56,16 @@ const labelKeys: Record<string, TranslationKey> = {
   history: "menu.history",
   users: "menu.users",
   hr: "menu.hr",
+  crm: "menu.crm",
+  reports: "menu.reports",
+  tasks: "menu.tasks",
+  departments: "menu.departments",
+  teams: "menu.teams",
+  kpis: "menu.kpis",
+  feedback: "menu.feedback",
+  flags: "menu.flags",
+  companies: "menu.companies",
+  audit: "menu.audit",
   new: "menu.newInvoice",
 };
 
@@ -70,12 +81,50 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { lang, toggleLang, t } = useI18n();
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
+  const [alerts, setAlerts] = useState<Array<{ label: string; count: number; href: string }>>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const loadAlerts = async () => {
+      const next: Array<{ label: string; count: number; href: string }> = [];
+      try {
+        const low = await api.getLowStockProducts().catch(() => []);
+        if (Array.isArray(low) && low.length > 0) {
+          next.push({ label: `${low.length} low-stock product(s)`, count: low.length, href: "/inventory/products?filter=low" });
+        }
+        if (canAccessRoute(user.role?.name, "/flags")) {
+          const flags = await api.getFlags().catch(() => []);
+          const openFlags = Array.isArray(flags) ? flags.filter((f: { status?: string }) => f.status !== "resolved") : [];
+          if (openFlags.length > 0) {
+            next.push({ label: `${openFlags.length} open operational flag(s)`, count: openFlags.length, href: "/flags" });
+          }
+        }
+        if (canAccessRoute(user.role?.name, "/crm")) {
+          const approvals = await api.getCRMApprovals().catch(() => []);
+          const pending = Array.isArray(approvals)
+            ? approvals.filter((a: { status?: string }) => a.status === "pending")
+            : [];
+          if (pending.length > 0) {
+            next.push({ label: `${pending.length} pending CRM approval(s)`, count: pending.length, href: "/crm" });
+          }
+        }
+      } catch {
+        // ignore alert polling failures
+      }
+      if (active) setAlerts(next);
+    };
+    loadAlerts();
+    return () => {
+      active = false;
+    };
+  }, [user, pathname]);
 
   useEffect(() => {
     const stored = window.localStorage.getItem("ledger-theme");
     const preferred = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    setDark(preferred);
     document.documentElement.classList.toggle("dark", preferred);
+    queueMicrotask(() => setDark(preferred));
   }, []);
 
   const toggleTheme = () => {
@@ -198,20 +247,41 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             render={<Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifications" />}
           >
             <Bell className="size-4" />
-            <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent-dark ring-2 ring-card" aria-hidden="true" />
+            {alerts.length > 0 && (
+              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />
+            )}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80">
             <PopoverHeader>
               <PopoverTitle className="text-base">{t("nav.notifications")}</PopoverTitle>
-              <PopoverDescription>{t("nav.notificationsEmptyTitle")}</PopoverDescription>
+              <PopoverDescription>
+                {alerts.length > 0 ? `${alerts.length} active alert group(s)` : t("nav.notificationsEmptyTitle")}
+              </PopoverDescription>
             </PopoverHeader>
-            <div className="mt-1 neu-inset-sm rounded-xl p-3.5">
-              <p className="text-[13px] font-semibold text-foreground">{t("nav.notificationsEmptyTitle")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t("nav.notificationsEmptyBody")}
-              </p>
-            </div>
-            <Link href="/dashboard" className="text-xs font-semibold text-primary hover:underline">
+            {alerts.length > 0 ? (
+              <div className="mt-2 space-y-2">
+                {alerts.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2 text-xs font-medium hover:bg-muted/60"
+                  >
+                    <span>{item.label}</span>
+                    <span className="num rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                      {item.count}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-1 neu-inset-sm rounded-xl p-3.5">
+                <p className="text-[13px] font-semibold text-foreground">{t("nav.notificationsEmptyTitle")}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  {t("nav.notificationsEmptyBody")}
+                </p>
+              </div>
+            )}
+            <Link href="/dashboard" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
               {t("nav.openDashboard")}
             </Link>
           </PopoverContent>

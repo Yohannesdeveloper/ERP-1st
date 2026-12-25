@@ -57,18 +57,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
   const checkAuth = async () => {
     const token = api.getToken();
-    if (token === DEMO_ADMIN_TOKEN) {
-      setUser(DEMO_ADMIN_USER);
-      setLoading(false);
-      return;
-    }
-    if (!token) {
+    if (!token || token === DEMO_ADMIN_TOKEN) {
+      if (token === DEMO_ADMIN_TOKEN) api.clearToken();
       writeCachedUser(null);
       setLoading(false);
       return;
@@ -84,8 +76,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = await api.me();
       setUser(userData);
       writeCachedUser(userData);
-    } catch (error: any) {
-      if (error?.status === 401) {
+    } catch (error: unknown) {
+      const err = error as { status?: number };
+      if (err?.status === 401) {
         api.clearToken();
         writeCachedUser(null);
         setUser(null);
@@ -94,6 +87,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(() => checkAuth());
+    const onUnauthorized = () => {
+      api.clearToken();
+      writeCachedUser(null);
+      setUser(null);
+    };
+    window.addEventListener('erp:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('erp:unauthorized', onUnauthorized);
+  }, []);
 
   const loginDemoAdmin = () => {
     api.setToken(DEMO_ADMIN_TOKEN);
@@ -106,8 +110,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       api.setToken(response.token);
       setUser(response.user);
       writeCachedUser(response.user);
-    } catch (error: any) {
-      const isBackendUnavailable = error?.status === undefined || error?.status >= 500 || error?.status === 404;
+    } catch (error: unknown) {
+      const err = error as { status?: number };
+      const isBackendUnavailable = err?.status === undefined || err?.status >= 500 || err?.status === 404;
       const isAdminUser = data.username === 'yohannesfk123' || data.username === 'admin';
       if (isBackendUnavailable && isAdminUser) {
         loginDemoAdmin();

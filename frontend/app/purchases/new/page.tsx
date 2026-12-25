@@ -145,8 +145,8 @@ export default function NewPurchaseInvoicePage() {
       });
       clearDraft();
       router.push('/purchases/invoices');
-    } catch (err: any) {
-      setError(err.message || 'Failed to create purchase invoice');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to create purchase invoice');
     } finally {
       setSubmitting(false);
     }

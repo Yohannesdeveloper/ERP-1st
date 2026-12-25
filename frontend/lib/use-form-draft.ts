@@ -30,7 +30,20 @@ export function useFormDraft<T extends Record<string, unknown>>(
     return null;
   }, [storageKey]);
 
-  const [state, setState] = useState<T>(() => (enabled ? readDraft() ?? initialValue : initialValue));
+  const [state, setState] = useState<T>(() => {
+    if (!enabled || typeof window === 'undefined') return initialValue;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) return initialValue;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return { ...initialValue, ...parsed };
+      }
+    } catch {
+      // Ignore malformed draft JSON
+    }
+    return initialValue;
+  });
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;

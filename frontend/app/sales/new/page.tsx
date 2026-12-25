@@ -148,8 +148,8 @@ export default function NewSalesInvoicePage() {
       });
       clearDraft();
       router.push('/sales/invoices');
-    } catch (err: any) {
-      setError(err.message || 'Failed to create sales invoice');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to create sales invoice');
     } finally {
       setSubmitting(false);
     }

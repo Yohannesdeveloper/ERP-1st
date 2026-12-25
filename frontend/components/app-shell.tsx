@@ -17,16 +17,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  const isPublic = pathname === "/" || pathname === "/login";
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setMobileOpen(false);
+  }
+
+  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/forgot-password";
 
   useEffect(() => {
     if (!isPublic && !loading && !isAuthenticated) router.push("/login");
   }, [isPublic, isAuthenticated, loading, router]);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
 
   if (isPublic) return <>{children}</>;
 

@@ -25,13 +25,9 @@ export default function PaymentHistoryPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const loadData = async () => {
     try {
-      const data = await api.getPayments(1, 100);
+      const data = await api.getPayments<Payment>(1, 100);
       setPayments(data.data || []);
     } catch (error) {
       console.error('Failed to load payments:', error);
@@ -39,6 +35,10 @@ export default function PaymentHistoryPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, []);
 
   const formatCurrency = (value: string) => {
     const num = parseFloat(value);

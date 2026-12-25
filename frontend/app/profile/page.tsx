@@ -1,16 +1,27 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { canAccessRoute } from '@/lib/rbac';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Mail, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Loader2, Mail, ShieldCheck, User as UserIcon } from 'lucide-react';
 
 export default function ProfilePage() {
   const { user } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
 
   if (!user) return null;
 
@@ -95,6 +106,67 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Change password</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPwError('');
+              setPwSuccess('');
+              if (newPassword !== confirmPassword) {
+                setPwError('New passwords do not match.');
+                return;
+              }
+              setSaving(true);
+              try {
+                await api.changePassword({ current_password: currentPassword, new_password: newPassword });
+                setPwSuccess('Password updated successfully.');
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
+              } catch (err) {
+                setPwError(err instanceof Error ? err.message : 'Failed to update password');
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="grid gap-4 sm:grid-cols-3"
+          >
+            {pwError && (
+              <Alert variant="destructive" className="sm:col-span-3">
+                <AlertDescription>{pwError}</AlertDescription>
+              </Alert>
+            )}
+            {pwSuccess && (
+              <Alert className="sm:col-span-3">
+                <AlertDescription>{pwSuccess}</AlertDescription>
+              </Alert>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="cur_pw">Current password</Label>
+              <Input id="cur_pw" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="new_pw">New password</Label>
+              <Input id="new_pw" type="password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="conf_pw">Confirm new password</Label>
+              <Input id="conf_pw" type="password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+            </div>
+            <div className="flex justify-end sm:col-span-3">
+              <Button type="submit" disabled={saving}>
+                {saving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
+                Update password
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

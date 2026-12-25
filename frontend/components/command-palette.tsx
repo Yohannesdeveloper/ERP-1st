@@ -4,19 +4,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BarChart3,
   Box,
+  Building2,
+  CheckSquare,
   CreditCard,
   DollarSign,
   FileText,
+  Flag,
+  History,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Search,
   ShieldCheck,
   ShoppingCart,
   Tags,
+  Target,
+  TrendingUp,
   Truck,
   UserCheck,
   Users,
+  UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -37,8 +46,18 @@ const commands: Command[] = [
   { label: "Suppliers", labelKey: "menu.suppliers", group: "Navigate", href: "/suppliers", icon: Truck, hint: "People" },
   { label: "Expenses", labelKey: "menu.expenses", group: "Navigate", href: "/expenses", icon: CreditCard, hint: "Finance" },
   { label: "Payment history", labelKey: "payments.title", group: "Navigate", href: "/payments/history", icon: DollarSign, hint: "Finance" },
+  { label: "CRM", labelKey: "menu.crm", group: "Navigate", href: "/crm", icon: Target, hint: "Sales" },
+  { label: "TaskHive", labelKey: "menu.tasks", group: "Navigate", href: "/tasks", icon: CheckSquare, hint: "Operations" },
+  { label: "Departments", labelKey: "menu.departments", group: "Navigate", href: "/departments", icon: Building2, hint: "Org" },
+  { label: "Teams", labelKey: "menu.teams", group: "Navigate", href: "/teams", icon: UsersRound, hint: "Org" },
+  { label: "KPIs", labelKey: "menu.kpis", group: "Navigate", href: "/kpis", icon: TrendingUp, hint: "Performance" },
+  { label: "Feedback", labelKey: "menu.feedback", group: "Navigate", href: "/feedback", icon: MessageSquare, hint: "People" },
+  { label: "Flags", labelKey: "menu.flags", group: "Navigate", href: "/flags", icon: Flag, hint: "Operations" },
+  { label: "Reports", labelKey: "menu.reports", group: "Navigate", href: "/reports", icon: BarChart3, hint: "Analytics" },
   { label: "HR", labelKey: "menu.hr", group: "Navigate", href: "/hr", icon: UserCheck, hint: "People" },
   { label: "Users & Roles", labelKey: "menu.users", group: "Navigate", href: "/users", icon: ShieldCheck, hint: "Admin" },
+  { label: "Companies", labelKey: "menu.companies", group: "Navigate", href: "/companies", icon: Building2, hint: "Admin" },
+  { label: "Audit Log", labelKey: "menu.audit", group: "Navigate", href: "/audit", icon: History, hint: "Admin" },
 ];
 
 export function CommandPalette() {
@@ -55,11 +74,22 @@ export function CommandPalette() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        setOpen((value) => {
+          const next = !value;
+          if (next) {
+            setQuery("");
+            setActive(0);
+          }
+          return next;
+        });
       }
       if (event.key === "Escape") setOpen(false);
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      setQuery("");
+      setActive(0);
+      setOpen(true);
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("ledger:open-command", onOpen);
     return () => {
@@ -70,8 +100,6 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (open) {
-      setQuery("");
-      setActive(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
@@ -84,8 +112,6 @@ export function CommandPalette() {
       `${command.label} ${t(command.labelKey)} ${command.group} ${command.hint ?? ""}`.toLowerCase().includes(q)
     );
   }, [query, roleName, t]);
-
-  useEffect(() => setActive(0), [query]);
 
   const select = (command: Command) => {
     setOpen(false);
@@ -127,7 +153,10 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+            }}
             placeholder="Search screens and actions…"
             aria-label="Search screens and actions"
             className="h-14 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70"

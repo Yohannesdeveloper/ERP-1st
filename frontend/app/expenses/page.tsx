@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useFormDraft } from '@/lib/use-form-draft';
 import { useI18n } from '@/lib/i18n';
@@ -46,15 +46,11 @@ export default function ExpensesPage() {
     description: '',
   });
 
-  useEffect(() => {
-    loadData();
-  }, [search]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [expensesData, categoriesData] = await Promise.all([
-        api.getExpenses({ search, page: 1, page_size: 100 }),
-        api.getExpenseCategories(),
+        api.getExpenses<Expense>({ search, page: 1, page_size: 100 }),
+        api.getExpenseCategories<ExpenseCategory>(),
       ]);
       setExpenses(expensesData.data || []);
       setCategories(categoriesData || []);
@@ -63,7 +59,11 @@ export default function ExpensesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,8 +74,8 @@ export default function ExpensesPage() {
       setDialogOpen(false);
       resetForm();
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save expense');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save expense');
     }
   };
 

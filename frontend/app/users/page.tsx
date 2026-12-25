@@ -46,10 +46,6 @@ export default function UsersPage() {
     role_id: '',
   });
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const loadData = async () => {
     try {
       const [usersRes, rolesRes] = await Promise.allSettled([api.getUsers(), api.getRoles()]);
@@ -65,6 +61,10 @@ export default function UsersPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,8 +87,8 @@ export default function UsersPage() {
       setDialogOpen(false);
       clearDraft();
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to create user');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to create user');
     }
   };
 
@@ -97,8 +97,8 @@ export default function UsersPage() {
     try {
       await api.updateUser(userId, { role_id: roleId });
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update role');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to update role');
     }
   };
 
@@ -107,8 +107,8 @@ export default function UsersPage() {
     try {
       await api.updateUser(target.id, { is_active: !target.is_active });
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update status');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to update status');
     }
   };
 

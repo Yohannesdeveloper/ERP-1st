@@ -262,3 +262,42 @@ func (s *AuthService) UpdateCompanySettings(ctx context.Context, companyID uuid.
 
 	return s.GetCompanySettings(ctx, companyID)
 }
+
+func (s *AuthService) ChangePassword(ctx context.Context, userID uuid.UUID, currentPassword, newPassword string) error {
+	var currentHash string
+	err := database.Pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1 AND is_active = true`, userID).Scan(&currentHash)
+	if err != nil {
+		return errors.New("user not found")
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(currentHash), []byte(currentPassword)); err != nil {
+		return errors.New("current password is incorrect")
+	}
+
+	newHash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	_, err = database.Pool.Exec(ctx, `UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`, string(newHash), userID)
+	return err
+}
+
+func (s *AuthService) RequestPasswordReset(ctx context.Context, identifier string) error {
+	var userID, companyID uuid.UUID
+	var username string
+	err := database.Pool.QueryRow(ctx, `
+		SELECT id, company_id, username FROM users
+		WHERE (username = $1 OR email = $1) AND is_active = true
+		LIMIT 1
+	`, identifier).Scan(&userID, &companyID, &username)
+	if err != nil {
+		// Do not leak whether account exists
+		return nil
+	}
+	_, _ = database.Pool.Exec(ctx, `
+		INSERT INTO org_flags (id, company_id, title, severity, module, description, status, created_by)
+		VALUES ($1, $2, $3, 'high', 'users', $4, 'open', $5)
+	`, uuid.New(), companyID, "Password reset requested: "+username, "User requested a password reset via /forgot-password.", userID)
+	return nil
+}

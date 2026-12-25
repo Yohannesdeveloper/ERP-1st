@@ -47,6 +47,16 @@ export const translations = {
     'menu.history': 'History',
     'menu.users': 'Users & Roles',
     'menu.hr': 'HR',
+    'menu.crm': 'CRM',
+    'menu.reports': 'Reports',
+    'menu.tasks': 'TaskHive',
+    'menu.departments': 'Departments',
+    'menu.teams': 'Teams',
+    'menu.kpis': 'KPIs',
+    'menu.feedback': 'Feedback',
+    'menu.flags': 'Flags',
+    'menu.companies': 'Companies',
+    'menu.audit': 'Audit Log',
     'menu.newInvoice': 'New',
 
     // Quick actions
@@ -232,6 +242,16 @@ export const translations = {
     'menu.history': 'ታሪክ',
     'menu.users': 'ተጠቃሚዎች እና ሚናዎች',
     'menu.hr': 'የሰው ኃይል (HR)',
+    'menu.crm': 'ደንበኛ ግንኙነት (CRM)',
+    'menu.reports': 'ሪፖርቶች',
+    'menu.tasks': 'ተግባራት (TaskHive)',
+    'menu.departments': 'ክፍሎች',
+    'menu.teams': 'ቡድኖች',
+    'menu.kpis': 'KPIs',
+    'menu.feedback': 'አስተያየቶች',
+    'menu.flags': 'ማንቂያዎች',
+    'menu.companies': 'ኩባንያዎች',
+    'menu.audit': 'የድርጊት መዝገብ',
     'menu.newInvoice': 'አዲስ',
 
     // Quick actions
@@ -396,8 +416,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'am' || stored === 'en') {
-      setLangState(stored);
       document.documentElement.lang = stored;
+      queueMicrotask(() => setLangState(stored));
     }
   }, []);
 

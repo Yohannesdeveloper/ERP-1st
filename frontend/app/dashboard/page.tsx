@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { canAccessRoute } from "@/lib/rbac";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/metric-card";
@@ -15,15 +17,22 @@ import {
   ArrowUpRight,
   CreditCard,
   DollarSign,
+  Flag,
+  MessageSquare,
   Package,
   Plus,
+  RefreshCw,
   ShoppingCart,
+  Target,
   TrendingUp,
   Truck,
+  UserCheck,
   Users,
 } from "lucide-react";
 import {
   Area,
+  Bar,
+  BarChart,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -67,6 +76,7 @@ interface BestSellingProduct {
 interface MonthlyData {
   month: string;
   sales: string;
+  purchases?: string;
   expenses: string;
 }
 
@@ -151,28 +161,100 @@ function DashboardSkeleton() {
 }
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const { t } = useI18n();
+  const showCRM = canAccessRoute(user?.role?.name, "/crm");
+  const showHR = canAccessRoute(user?.role?.name, "/hr");
+  const showKPIs = canAccessRoute(user?.role?.name, "/kpis");
+  const showFlags = canAccessRoute(user?.role?.name, "/flags");
+
+  const [period, setPeriod] = useState<"all" | "month" | "30d" | "quarter" | "year">("all");
+  const [refreshTick, setRefreshTick] = useState(0);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [transactions, setTransactions] = useState<RecentTransaction[]>([]);
   const [bestSelling, setBestSelling] = useState<BestSellingProduct[]>([]);
   const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
+  const [crmLeads, setCrmLeads] = useState<Record<string, unknown>[]>([]);
+  const [employees, setEmployees] = useState<Record<string, unknown>[]>([]);
+  const [attendance, setAttendance] = useState<Record<string, unknown>[]>([]);
+  const [kpis, setKpis] = useState<Record<string, unknown>[]>([]);
+  const [flags, setFlags] = useState<Record<string, unknown>[]>([]);
+  const [feedbackList, setFeedbackList] = useState<Record<string, unknown>[]>([]);
+  const [crmSummary, setCrmSummary] = useState<{
+    total_leads: number;
+    open_leads: number;
+    won_leads: number;
+    conversion_rate: number;
+    pipeline_value: string | number;
+    won_value: string | number;
+    pending_follow_ups: number;
+    overdue_follow_ups?: number;
+    pending_approvals: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const dateRange = useMemo(() => {
+    const now = new Date();
+    const toISO = (d: Date) => d.toISOString().slice(0, 10);
+    if (period === "month") {
+      return { start: toISO(new Date(now.getFullYear(), now.getMonth(), 1)), end: toISO(now) };
+    }
+    if (period === "30d") {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 30);
+      return { start: toISO(d), end: toISO(now) };
+    }
+    if (period === "quarter") {
+      const qMonth = Math.floor(now.getMonth() / 3) * 3;
+      return { start: toISO(new Date(now.getFullYear(), qMonth, 1)), end: toISO(now) };
+    }
+    if (period === "year") {
+      return { start: toISO(new Date(now.getFullYear(), 0, 1)), end: toISO(now) };
+    }
+    return { start: undefined, end: undefined };
+  }, [period]);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const [statsData, transactionsData, bestSellingData, monthlyResponse] = await Promise.all([
-          api.getDashboardStats(),
+        const [
+          statsData,
+          transactionsData,
+          bestSellingData,
+          monthlyResponse,
+          crmData,
+          crmLeadsData,
+          empData,
+          attData,
+          kpiData,
+          flagData,
+          fbData,
+        ] = await Promise.all([
+          api.getDashboardStats<DashboardStats>(dateRange.start, dateRange.end),
           api.getRecentTransactions(10),
-          api.getBestSellingProducts(undefined, undefined, 5),
+          api.getBestSellingProducts(dateRange.start, dateRange.end, 5),
           api.getMonthlyData(),
+          showCRM ? api.getCRMSummary().catch(() => null) : Promise.resolve(null),
+          showCRM ? api.getCRMLeads().catch(() => []) : Promise.resolve([]),
+          showHR ? api.getEmployees().catch(() => []) : Promise.resolve([]),
+          showHR ? api.getAttendance().catch(() => []) : Promise.resolve([]),
+          showKPIs ? api.getKPIs().catch(() => []) : Promise.resolve([]),
+          showFlags ? api.getFlags().catch(() => []) : Promise.resolve([]),
+          api.getFeedback().catch(() => []),
         ]);
         if (!active) return;
         setStats(statsData ?? null);
         setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
         setBestSelling(Array.isArray(bestSellingData) ? bestSellingData : []);
         setMonthlyData(Array.isArray(monthlyResponse) ? monthlyResponse : []);
+        setCrmSummary((crmData as Parameters<typeof setCrmSummary>[0]) ?? null);
+        setCrmLeads(Array.isArray(crmLeadsData) ? crmLeadsData : []);
+        setEmployees(Array.isArray(empData) ? empData : []);
+        setAttendance(Array.isArray(attData) ? attData : []);
+        setKpis(Array.isArray(kpiData) ? kpiData : []);
+        setFlags(Array.isArray(flagData) ? flagData : []);
+        setFeedbackList(Array.isArray(fbData) ? fbData : []);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
       } finally {
@@ -183,17 +265,41 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [showCRM, showHR, showKPIs, showFlags, dateRange.start, dateRange.end, refreshTick]);
 
   const chartData = useMemo(
     () =>
       monthlyData.map((item) => ({
         month: item.month,
         sales: Number(item.sales) || 0,
+        purchases: Number(item.purchases) || 0,
         expenses: Number(item.expenses) || 0,
       })),
     [monthlyData]
   );
+
+  const financialResultsData = useMemo(
+    () => [
+      { metric: "Sales", amount: Number(stats?.total_sales ?? 0) },
+      { metric: "Purchases", amount: Number(stats?.total_purchases ?? 0) },
+      { metric: "Expenses", amount: Number(stats?.total_expenses ?? 0) },
+      { metric: "Gross Profit", amount: Number(stats?.gross_profit ?? 0) },
+      { metric: "Net Profit", amount: Number(stats?.operating_profit ?? 0) },
+    ],
+    [stats]
+  );
+
+  const crmStageData = useMemo(() => {
+    const stages = ["new", "contacted", "qualified", "proposal", "won", "lost"];
+    return stages.map((stage) => {
+      const items = crmLeads.filter((l) => l.stage === stage);
+      return {
+        stage: stage.charAt(0).toUpperCase() + stage.slice(1),
+        leads: items.length,
+        value: items.reduce((sum, l) => sum + (Number(l.estimated_value) || 0), 0),
+      };
+    });
+  }, [crmLeads]);
 
   if (loading) return <DashboardSkeleton />;
 
@@ -224,6 +330,22 @@ export default function DashboardPage() {
         description={t("dashboard.subtitle")}
         actions={
           <>
+            <select
+              aria-label="Dashboard period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as typeof period)}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+            >
+              <option value="all">All time</option>
+              <option value="month">This month</option>
+              <option value="30d">Last 30 days</option>
+              <option value="quarter">This quarter</option>
+              <option value="year">This year</option>
+            </select>
+            <Button variant="outline" size="sm" onClick={() => setRefreshTick((t) => t + 1)} className="gap-1.5">
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              Refresh
+            </Button>
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/sales/invoices" />}>
               View invoices
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -515,6 +637,215 @@ export default function DashboardPage() {
           <p className="num text-lg font-medium text-foreground">{money(stats?.supplier_outstanding ?? 0)}</p>
         </div>
       </section>
+
+      {/* Operations Executive Overview & Risks */}
+      <section className="enter grid gap-4 xl:grid-cols-[1.65fr_1fr]" aria-label="Operations executive overview">
+        <Panel title="Executive operations" kicker="People, KPIs &amp; attendance">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Employees</span>
+                <Users className="size-3.5 text-primary" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">{employees.length}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {employees.filter((e) => e.status === "active").length} active
+              </p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>KPI score</span>
+                <TrendingUp className="size-3.5 text-primary" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">
+                {kpis.length
+                  ? `${Math.round(
+                      kpis.reduce((acc, k) => {
+                        const tVal = Number(k.target_value || 1);
+                        const cVal = Number(k.current_value || 0);
+                        return acc + Math.min(100, (cVal / tVal) * 100);
+                      }, 0) / kpis.length
+                    )}%`
+                  : "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground">{kpis.length} tracked KPIs</p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Attendance score</span>
+                <UserCheck className="size-3.5 text-primary" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">
+                {attendance.length
+                  ? `${Math.round(
+                      (attendance.filter((a) => a.status === "present").length / attendance.length) * 100
+                    )}%`
+                  : "—"}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {attendance.filter((a) => a.status === "absent").length} absent ·{" "}
+                {attendance.filter((a) => a.status === "late").length} late
+              </p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Open flags</span>
+                <Flag className="size-3.5 text-destructive" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">
+                {flags.filter((f) => f.status !== "resolved").length}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {flags.filter((f) => f.status !== "resolved" && (f.severity === "critical" || f.severity === "high")).length} critical/high
+              </p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5 sm:col-span-2 lg:col-span-2">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Feedback responses</span>
+                <MessageSquare className="size-3.5 text-primary" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">{feedbackList.length}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {feedbackList.filter((f) => f.status === "open").length} open for review
+              </p>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Operating risks"
+          kicker="Attention needed"
+          action={<Link href="/flags" className="text-xs font-semibold text-primary hover:underline">Open flags</Link>}
+        >
+          <ul className="space-y-2.5 text-xs">
+            <li className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <Flag className="size-3.5 text-destructive" aria-hidden="true" />
+                Critical / high open flags
+              </span>
+              <span className="num font-semibold text-destructive">
+                {flags.filter((f) => f.status !== "resolved" && (f.severity === "critical" || f.severity === "high")).length}
+              </span>
+            </li>
+            <li className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <AlertTriangle className="size-3.5 text-warning" aria-hidden="true" />
+                Low-stock products
+              </span>
+              <span className="num font-semibold">{stats?.low_stock_count ?? 0}</span>
+            </li>
+            {showCRM && (
+              <li className="flex items-center justify-between rounded-xl border border-border/70 px-3.5 py-2.5">
+                <span className="flex items-center gap-2 font-medium text-foreground">
+                  <Target className="size-3.5 text-primary" aria-hidden="true" />
+                  Overdue CRM follow-ups
+                </span>
+                <span className="num font-semibold">{crmSummary?.overdue_follow_ups ?? 0}</span>
+              </li>
+            )}
+          </ul>
+        </Panel>
+      </section>
+
+      {/* Results graphs */}
+      <section className="enter grid gap-4 xl:grid-cols-2" aria-label="Results analytics">
+        <Panel title="Financial results" kicker="Totals &amp; profit">
+          <div className="h-[240px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={financialResultsData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 6" vertical={false} />
+                <XAxis dataKey="metric" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar dataKey="amount" name="Amount" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+
+        <Panel title="Monthly comparison" kicker="Sales vs Purchases vs Expenses">
+          <div className="h-[240px] w-full">
+            {chartData.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 6" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <YAxis
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Bar dataKey="sales" name="Sales" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="purchases" name="Purchases" fill="var(--chart-2)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="expenses" name="Expenses" fill="var(--chart-4)" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                Monthly bars will appear once invoices or expenses are posted.
+              </div>
+            )}
+          </div>
+        </Panel>
+      </section>
+
+      {showCRM && (
+        <Panel
+          title="CRM Pipeline"
+          kicker="Leads & follow-ups"
+          action={<Link href="/crm" className="text-xs font-semibold text-primary hover:underline">Open CRM</Link>}
+          className="enter"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Open leads</span>
+                <Target className="size-3.5 text-primary" aria-hidden="true" />
+              </div>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">{crmSummary?.open_leads ?? 0}</p>
+              <p className="text-[11px] text-muted-foreground">{crmSummary?.total_leads ?? 0} total</p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <p className="text-xs text-muted-foreground">Pipeline value</p>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">{money(crmSummary?.pipeline_value ?? 0)}</p>
+              <p className="text-[11px] text-muted-foreground">Active deals</p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <p className="text-xs text-muted-foreground">Won &amp; conversion</p>
+              <p className="num mt-1.5 text-xl font-semibold text-success">{money(crmSummary?.won_value ?? 0)}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {crmSummary?.won_leads ?? 0} won · {Number(crmSummary?.conversion_rate ?? 0).toFixed(1)}% rate
+              </p>
+            </div>
+            <div className="neu-inset-sm rounded-xl p-3.5">
+              <p className="text-xs text-muted-foreground">Follow-ups &amp; approvals</p>
+              <p className="num mt-1.5 text-xl font-semibold text-foreground">
+                {crmSummary?.pending_follow_ups ?? 0} / {crmSummary?.pending_approvals ?? 0}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Pending tasks / approvals</p>
+            </div>
+          </div>
+
+          <div className="mt-5 h-[220px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={crmStageData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 6" vertical={false} />
+                <XAxis dataKey="stage" tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar dataKey="leads" name="Leads" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

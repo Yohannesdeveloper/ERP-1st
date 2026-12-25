@@ -44,6 +44,12 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+func InvalidateUserCache(userID uuid.UUID) {
+	userCacheMu.Lock()
+	delete(userCache, userID)
+	userCacheMu.Unlock()
+}
+
 func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")

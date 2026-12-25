@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { hasRole } from '@/lib/rbac';
@@ -108,16 +108,12 @@ export default function HRPage() {
     reason: '',
   });
 
-  useEffect(() => {
-    loadAll();
-  }, [search]);
-
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     try {
       const [empRes, attRes, leaveRes] = await Promise.allSettled([
-        api.getEmployees(search),
-        api.getAttendance(),
-        api.getLeaveRequests(),
+        api.getEmployees<Employee>(search),
+        api.getAttendance<AttendanceRecord>(),
+        api.getLeaveRequests<LeaveRequest>(),
       ]);
       if (empRes.status === 'fulfilled') setEmployees(Array.isArray(empRes.value) ? empRes.value : []);
       if (attRes.status === 'fulfilled') setAttendance(Array.isArray(attRes.value) ? attRes.value : []);
@@ -127,7 +123,11 @@ export default function HRPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadAll());
+  }, [loadAll]);
 
   const handleEmpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,8 +152,8 @@ export default function HRPage() {
       setEmpDialogOpen(false);
       setEditingEmp(null);
       loadAll();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save employee');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to save employee');
     }
   };
 
@@ -181,8 +181,8 @@ export default function HRPage() {
     try {
       await api.archiveEmployee(id);
       loadAll();
-    } catch (err: any) {
-      setError(err.message || 'Failed to archive employee');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to archive employee');
     }
   };
 
@@ -201,8 +201,8 @@ export default function HRPage() {
       setAttDialogOpen(false);
       clearAttDraft();
       loadAll();
-    } catch (err: any) {
-      setError(err.message || 'Failed to record attendance');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to record attendance');
     }
   };
 
@@ -221,8 +221,8 @@ export default function HRPage() {
       setLeaveDialogOpen(false);
       clearLeaveDraft();
       loadAll();
-    } catch (err: any) {
-      setError(err.message || 'Failed to submit leave request');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to submit leave request');
     }
   };
 
@@ -231,8 +231,8 @@ export default function HRPage() {
     try {
       await api.updateLeaveStatus(id, status);
       loadAll();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update leave status');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to update leave status');
     }
   };
 

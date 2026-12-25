@@ -65,6 +65,7 @@ func main() {
 	{
 		public.POST("/register", authHandler.Register)
 		public.POST("/login", authHandler.Login)
+		public.POST("/forgot-password", authHandler.ForgotPassword)
 	}
 
 	// Protected routes
@@ -77,6 +78,7 @@ func main() {
 			auth.GET("/me", authHandler.Me)
 			auth.GET("/settings", authHandler.GetCompanySettings)
 			auth.PUT("/settings", authHandler.UpdateCompanySettings)
+			auth.PUT("/password", authHandler.ChangePassword)
 		}
 
 		// Dashboard
@@ -213,6 +215,69 @@ func main() {
 			hr.GET("/leaves", hrHandler.ListLeaveRequests)
 			hr.POST("/leaves", middleware.RequirePermission("hr.create"), hrHandler.CreateLeaveRequest)
 			hr.PUT("/leaves/:id", middleware.RequirePermission("hr.edit"), hrHandler.UpdateLeaveStatus)
+		}
+
+		// CRM (Admin, CRM Manager & Manager)
+		crmHandler := handlers.NewCRMHandler()
+		crm := protected.Group("/crm")
+		crm.Use(middleware.RequirePermission("crm.view"))
+		{
+			crm.GET("/summary", crmHandler.GetSummary)
+			crm.GET("/assignees", crmHandler.ListAssignees)
+			crm.GET("/leads", crmHandler.ListLeads)
+			crm.POST("/leads", middleware.RequirePermission("crm.create"), crmHandler.CreateLead)
+			crm.PUT("/leads/:id", middleware.RequirePermission("crm.edit"), crmHandler.UpdateLead)
+			crm.DELETE("/leads/:id", middleware.RequirePermission("crm.delete"), crmHandler.ArchiveLead)
+			crm.POST("/leads/:id/convert", middleware.RequirePermission("crm.edit"), crmHandler.ConvertLead)
+			crm.GET("/leads/:id/activities", crmHandler.ListActivities)
+			crm.POST("/activities", middleware.RequirePermission("crm.create"), crmHandler.CreateActivity)
+			crm.PUT("/activities/:id/toggle", middleware.RequirePermission("crm.edit"), crmHandler.ToggleActivity)
+			crm.GET("/quotes", crmHandler.ListQuotes)
+			crm.POST("/quotes", middleware.RequirePermission("crm.create"), crmHandler.CreateQuote)
+			crm.PUT("/quotes/:id/status", middleware.RequirePermission("crm.edit"), crmHandler.UpdateQuoteStatus)
+			crm.GET("/approvals", crmHandler.ListApprovals)
+			crm.POST("/approvals", middleware.RequirePermission("crm.create"), crmHandler.CreateApproval)
+			crm.PUT("/approvals/:id/status", middleware.RequirePermission("crm.edit"), crmHandler.UpdateApprovalStatus)
+		}
+
+		// Operations Suite (Departments, Teams, TaskHive, KPIs, Feedback, Flags)
+		opsHandler := handlers.NewOpsHandler()
+		ops := protected.Group("/ops")
+		{
+			ops.GET("/departments", opsHandler.ListDepartments)
+			ops.POST("/departments", opsHandler.CreateDepartment)
+			ops.PUT("/departments/:id", opsHandler.UpdateDepartment)
+			ops.DELETE("/departments/:id", opsHandler.DeleteDepartment)
+
+			ops.GET("/teams", opsHandler.ListTeams)
+			ops.POST("/teams", opsHandler.CreateTeam)
+			ops.PUT("/teams/:id", opsHandler.UpdateTeam)
+			ops.DELETE("/teams/:id", opsHandler.DeleteTeam)
+
+			ops.GET("/tasks", opsHandler.ListTasks)
+			ops.POST("/tasks", opsHandler.CreateTask)
+			ops.PUT("/tasks/:id/status", opsHandler.UpdateTaskStatus)
+			ops.DELETE("/tasks/:id", opsHandler.DeleteTask)
+
+			ops.GET("/kpis", opsHandler.ListKPIs)
+			ops.POST("/kpis", opsHandler.CreateKPI)
+			ops.PUT("/kpis/:id", opsHandler.UpdateKPIProgress)
+			ops.DELETE("/kpis/:id", opsHandler.DeleteKPI)
+
+			ops.GET("/feedback", opsHandler.ListFeedback)
+			ops.POST("/feedback", opsHandler.CreateFeedback)
+			ops.PUT("/feedback/:id/status", opsHandler.UpdateFeedbackStatus)
+			ops.DELETE("/feedback/:id", opsHandler.DeleteFeedback)
+
+			ops.GET("/flags", opsHandler.ListFlags)
+			ops.POST("/flags", opsHandler.CreateFlag)
+			ops.PUT("/flags/:id/status", opsHandler.UpdateFlagStatus)
+			ops.DELETE("/flags/:id", opsHandler.DeleteFlag)
+
+			ops.GET("/companies", opsHandler.ListCompanies)
+			ops.POST("/companies", middleware.RequirePermission("users.view"), opsHandler.CreateCompany)
+			ops.POST("/companies/:id/switch", middleware.RequirePermission("users.view"), opsHandler.SwitchCompany)
+			ops.GET("/audit", middleware.RequirePermission("users.view"), opsHandler.ListAuditTrail)
 		}
 	}
 
